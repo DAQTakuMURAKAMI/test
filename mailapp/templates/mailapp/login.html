@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ログイン — メルマガ作成ツール</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <style>
+    body {
+      background: #f0f2f5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,.10);
+      padding: 40px 36px 32px;
+    }
+    .login-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #1a1a2e;
+      margin-bottom: 4px;
+    }
+    .login-subtitle {
+      font-size: 13px;
+      color: #888;
+      margin-bottom: 28px;
+    }
+    .form-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: #444;
+    }
+    .form-control {
+      border-radius: 8px;
+      font-size: 14px;
+      padding: 10px 14px;
+    }
+    .form-control:focus {
+      border-color: #0d6efd;
+      box-shadow: 0 0 0 3px rgba(13,110,253,.15);
+    }
+    .btn-login {
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      padding: 11px;
+      background: #0d6efd;
+      border: none;
+      color: #fff;
+      transition: background .15s;
+    }
+    .btn-login:hover { background: #0b5ed7; }
+    .error-box {
+      background: #fff0f0;
+      border: 1px solid #fca5a5;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #b91c1c;
+      margin-bottom: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="login-title">メルマガ作成ツール</div>
+    <div class="login-subtitle">Shopify版 — ログイン</div>
+
+    {% if form.errors %}
+    <div class="error-box">
+      ユーザー名またはパスワードが正しくありません。
+    </div>
+    {% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <div class="mb-3">
+        <label class="form-label" for="id_username">ユーザー名</label>
+        <input
+          type="text"
+          class="form-control"
+          id="id_username"
+          name="username"
+          autofocus
+          autocomplete="username"
+          value="{{ form.username.value|default:'' }}"
+        >
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label" for="id_password">パスワード</label>
+        <input
+          type="password"
+          class="form-control"
+          id="id_password"
+          name="password"
+          autocomplete="current-password"
+        >
+      </div>
+
+      <button type="submit" class="btn btn-login w-100">ログイン</button>
+    </form>
+  </div>
+</body>
+</html>

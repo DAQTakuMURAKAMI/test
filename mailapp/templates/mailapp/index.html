@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>メルマガ作成ツール (Shopify版)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <style>
+    html, body { height: 100%; margin: 0; overflow: hidden; font-size: 13px; }
+    .app-root { display: flex; flex-direction: column; height: 100vh; }
+    .app-topbar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 5px 12px; background: #1a1a2e; color: #fff;
+      font-size: 13px; flex-shrink: 0;
+    }
+    .app-topbar .app-title { font-weight: 600; flex: 1; }
+    .app-topbar .user-info { font-size: 12px; color: #adb5bd; }
+    .app-topbar .btn-logout {
+      font-size: 12px; padding: 3px 10px;
+      color: #adb5bd; border: 1px solid #495057;
+      border-radius: 4px; background: transparent; cursor: pointer;
+      transition: color .15s, border-color .15s;
+    }
+    .app-topbar .btn-logout:hover { color: #fff; border-color: #adb5bd; }
+    .app-wrapper { display: flex; flex: 1; overflow: hidden; gap: 0; }
+
+    /* LEFT */
+    .panel-left {
+      width: 300px; min-width: 260px; max-width: 340px;
+      display: flex; flex-direction: column;
+      border-right: 1px solid #dee2e6;
+      overflow-y: auto; padding: 10px; background: #f8f9fa;
+    }
+    .panel-left .section-label { font-weight: 600; font-size: 12px; color: #555; margin-bottom: 4px; }
+    .tpl-list { list-style: none; padding: 0; margin: 0 0 6px; }
+    .tpl-list li {
+      padding: 5px 8px; cursor: pointer; border: 1px solid #dee2e6;
+      border-radius: 4px; margin-bottom: 2px; background: #fff;
+      transition: background .15s;
+    }
+    .tpl-list li:hover { background: #e9f0ff; }
+    .tpl-list li.active { background: #0d6efd; color: #fff; border-color: #0d6efd; }
+
+    .block-list { list-style: none; padding: 0; margin: 0; flex: 1; overflow-y: auto; }
+    .block-list li {
+      padding: 6px 8px; cursor: pointer; border: 1px solid #dee2e6;
+      border-radius: 4px; margin-bottom: 2px; background: #fff;
+      display: flex; align-items: center; gap: 4px;
+      transition: background .15s; user-select: none;
+    }
+    .block-list li:hover { background: #f0f4ff; }
+    .block-list li.active { background: #0d6efd; color: #fff; border-color: #0d6efd; }
+    .block-list li.drag-over { border: 2px dashed #0d6efd; }
+    .block-num { font-size: 11px; color: #888; width: 22px; flex-shrink: 0; }
+    .block-type-badge {
+      font-size: 10px; padding: 1px 5px; border-radius: 3px;
+      background: #e2e8f0; color: #555; flex-shrink: 0;
+    }
+    li.active .block-type-badge { background: rgba(255,255,255,0.25); color: #fff; }
+    li.active .block-num { color: rgba(255,255,255,0.7); }
+
+    .io-section { border-top: 1px solid #dee2e6; padding-top: 10px; margin-top: 8px; }
+    .env-status {
+      font-size: 11px; background: #fff; border: 1px solid #dee2e6;
+      border-radius: 4px; padding: 6px 8px; white-space: pre-line; color: #555;
+    }
+
+    /* CENTER */
+    .panel-center {
+      flex: 1; display: flex; flex-direction: column;
+      border-right: 1px solid #dee2e6; overflow: hidden;
+    }
+    .preview-header {
+      padding: 6px 10px; border-bottom: 1px solid #dee2e6;
+      background: #fff; display: flex; align-items: center; gap: 8px;
+    }
+    .preview-iframe { flex: 1; border: none; background: #e9e9e9; }
+
+    /* RIGHT */
+    .panel-right {
+      width: 420px; min-width: 380px; max-width: 500px;
+      display: flex; flex-direction: column; overflow-y: auto; padding: 10px;
+    }
+    .editor-section { margin-bottom: 12px; }
+    .editor-section .section-title {
+      font-weight: 600; font-size: 12px; color: #555;
+      border-bottom: 1px solid #dee2e6; padding-bottom: 4px; margin-bottom: 8px;
+    }
+    .form-label { font-size: 12px; margin-bottom: 2px; }
+    .form-control, .form-select { font-size: 12px; }
+    .form-control-sm { font-size: 12px; }
+
+    /* Search results */
+    .search-results { max-height: 280px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 4px; }
+    .result-item {
+      display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+      cursor: pointer; border-bottom: 1px solid #f0f0f0;
+      transition: background .1s;
+    }
+    .result-item:hover { background: #f0f4ff; }
+    .result-item:last-child { border-bottom: none; }
+    .result-thumb {
+      width: 48px; height: 48px; object-fit: cover; border-radius: 3px;
+      background: #eee; flex-shrink: 0;
+    }
+    .result-thumb-placeholder {
+      width: 48px; height: 48px; background: #eee; border-radius: 3px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0; color: #bbb;
+    }
+    .result-info { flex: 1; min-width: 0; }
+    .result-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .result-price { font-size: 11px; color: #cc0000; }
+
+    /* Banner rows */
+    .banner-row {
+      border: 1px solid #dee2e6; border-radius: 4px;
+      padding: 8px; margin-bottom: 6px; background: #f8f9fa;
+    }
+    .banner-row-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 6px; font-size: 12px; font-weight: 600; color: #555;
+    }
+
+    /* Drag handle */
+    .drag-handle { cursor: grab; color: #aaa; padding: 0 4px; }
+    .drag-handle:active { cursor: grabbing; }
+
+    /* Misc */
+    .btn-xs { padding: 2px 8px; font-size: 11px; }
+    .no-select { user-select: none; }
+  </style>
+</head>
+<body>
+{% csrf_token %}
+<div class="app-root">
+<div class="app-topbar">
+  <span class="app-title">メルマガ作成ツール (Shopify版)</span>
+  <span class="user-info">{{ request.user.username }}</span>
+  <form method="post" action="{% url 'logout' %}" style="margin:0">
+    {% csrf_token %}
+    <button type="submit" class="btn-logout">ログアウト</button>
+  </form>
+</div>
+<div class="app-wrapper">
+
+  <!-- LEFT PANEL -->
+  <div class="panel-left">
+
+    <div class="section-label">テンプレート</div>
+    <ul class="tpl-list" id="tpl-list">
+      <li data-tpl="image" class="active">画像リンク</li>
+      <li data-tpl="text">テキスト</li>
+      <li data-tpl="product">商品</li>
+      <li data-tpl="banners">特集バナー群</li>
+    </ul>
+    <button class="btn btn-primary btn-sm w-100 mb-3" onclick="addFromTemplate()">選択テンプレを追加</button>
+
+    <div class="section-label">ブロック一覧（ドラッグで並び替え）</div>
+    <ul class="block-list" id="block-list"></ul>
+
+    <div class="d-flex gap-1 mt-2">
+      <button class="btn btn-outline-secondary btn-sm flex-fill" onclick="moveBlock(-1)">↑ 上へ</button>
+      <button class="btn btn-outline-secondary btn-sm flex-fill" onclick="moveBlock(1)">↓ 下へ</button>
+    </div>
+    <button class="btn btn-outline-danger btn-sm w-100 mt-1 mb-3" onclick="deleteBlock()">選択ブロックを削除</button>
+
+    <div class="io-section">
+      <div class="section-label mb-2">入出力 / 書き出し</div>
+      <div class="d-flex gap-1 mb-1">
+        <label class="btn btn-outline-secondary btn-sm flex-fill mb-0">
+          JSON読込 <input type="file" accept=".json" style="display:none" onchange="loadJson(this)">
+        </label>
+        <button class="btn btn-outline-secondary btn-sm flex-fill" onclick="saveJson()">JSON保存</button>
+      </div>
+      <div class="d-flex gap-1 mb-1">
+        <button class="btn btn-outline-secondary btn-sm flex-fill" onclick="exportHtml()">HTML書き出し</button>
+        <button class="btn btn-outline-secondary btn-sm flex-fill" onclick="openHtmlPreview()">別タブプレビュー</button>
+      </div>
+      <button class="btn btn-outline-secondary btn-sm w-100 mb-3" onclick="copyHtml()">HTMLをクリップボードへ</button>
+    </div>
+
+    <div class="section-label">Shopify接続状態</div>
+    <div class="env-status" id="env-status">確認中...</div>
+    <button class="btn btn-outline-secondary btn-xs mt-1" onclick="refreshEnvStatus()">再確認</button>
+  </div>
+
+  <!-- CENTER PANEL -->
+  <div class="panel-center">
+    <div class="preview-header">
+      <span class="fw-semibold" style="font-size:13px;">プレビュー</span>
+      <button class="btn btn-outline-primary btn-sm btn-xs" onclick="updatePreview()">更新</button>
+      <span class="text-muted ms-auto" style="font-size:11px;" id="preview-status"></span>
+    </div>
+    <iframe class="preview-iframe" id="preview-iframe" sandbox="allow-same-origin"></iframe>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel-right" id="right-panel">
+    <div class="text-muted text-center mt-5">ブロックを選択してください</div>
+  </div>
+
+</div><!-- /.app-wrapper -->
+</div><!-- /.app-root -->
+
+<script>
+// ============================================================
+// State
+// ============================================================
+let blocks = [];
+let selectedIndex = null;
+let selectedTpl = 'image';
+let searchDebounceTimers = {};
+let previewDebounceTimer = null;
+
+const CSRF_TOKEN = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+// ============================================================
+// Templates / defaults
+// ============================================================
+const TEMPLATES = {
+  image:   { type: 'image',   name: '画像',        href: '', src: '', alt: '', width: 600, spacer: 3 },
+  text:    { type: 'text',    name: 'テキスト',     size: '+2', strong: true, text: '', spacer: 2 },
+  product: { type: 'product', name: '商品',        item_code: '', href: '', src: '', width: 600,
+             name_text: '', price: '', price_suffix: '円(税込)～', price_lead: 'お買い得プライス⇒', spacer: 2 },
+  banners: { type: 'banners', name: '特集バナー群', section_src: '', section_width: 600,
+             section_spacer: 1, item_spacer: 3, items: [] },
+};
+
+function makeId(type) { return `${type}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`; }
+
+function defaultBlocks() {
+  const t = { ...TEMPLATES.text,    id: makeId('text'),    name: '冒頭あいさつ',
+              text: 'こんにちは。\n\n本日はお得なお知らせをお届けします！' };
+  const im = { ...TEMPLATES.image,  id: makeId('image'),   name: 'メイン画像', spacer: 4 };
+  const p  = { ...TEMPLATES.product,id: makeId('product'), name: '商品（例）', name_text: '商品名を入力してください' };
+  return [t, im, p];
+}
+
+// ============================================================
+// Init
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+  blocks = defaultBlocks();
+  selectedIndex = 0;
+  renderBlockList();
+  renderEditor();
+  schedulePreviewUpdate();
+  refreshEnvStatus();
+
+  // Template list click
+  document.getElementById('tpl-list').addEventListener('click', e => {
+    const li = e.target.closest('li[data-tpl]');
+    if (!li) return;
+    document.querySelectorAll('#tpl-list li').forEach(x => x.classList.remove('active'));
+    li.classList.add('active');
+    selectedTpl = li.dataset.tpl;
+  });
+});
+
+// ============================================================
+// Block list operations
+// ============================================================
+function addFromTemplate() {
+  const tpl = TEMPLATES[selectedTpl];
+  if (!tpl) return;
+  const b = { ...tpl, id: makeId(tpl.type) };
+  if (tpl.type === 'banners') b.items = [];
+  if (selectedIndex !== null) {
+    blocks.splice(selectedIndex + 1, 0, b);
+    selectedIndex = selectedIndex + 1;
+  } else {
+    blocks.push(b);
+    selectedIndex = blocks.length - 1;
+  }
+  renderBlockList();
+  renderEditor();
+  schedulePreviewUpdate();
+}
+
+function selectBlock(idx) {
+  selectedIndex = idx;
+  renderBlockList();
+  renderEditor();
+}
+
+function deleteBlock() {
+  if (selectedIndex === null || blocks.length === 0) return;
+  blocks.splice(selectedIndex, 1);
+  if (blocks.length === 0) {
+    selectedIndex = null;
+  } else {
+    selectedIndex = Math.min(selectedIndex, blocks.length - 1);
+  }
+  renderBlockList();
+  renderEditor();
+  schedulePreviewUpdate();
+}
+
+function moveBlock(dir) {
+  if (selectedIndex === null) return;
+  const newIdx = selectedIndex + dir;
+  if (newIdx < 0 || newIdx >= blocks.length) return;
+  [blocks[selectedIndex], blocks[newIdx]] = [blocks[newIdx], blocks[selectedIndex]];
+  selectedIndex = newIdx;
+  renderBlockList();
+  schedulePreviewUpdate();
+}
+
+// ============================================================
+// Render block list
+// ============================================================
+function renderBlockList() {
+  const ul = document.getElementById('block-list');
+  ul.innerHTML = '';
+  blocks.forEach((b, i) => {
+    const li = document.createElement('li');
+    li.draggable = true;
+    li.dataset.idx = i;
+    li.innerHTML = `
+      <span class="drag-handle">⠿</span>
+      <span class="block-num">${String(i + 1).padStart(2, '0')}.</span>
+      <span class="block-type-badge">${b.type}</span>
+      <span class="text-truncate">${escHtml(b.name || '')}</span>
+    `;
+    if (i === selectedIndex) li.classList.add('active');
+    li.addEventListener('click', () => selectBlock(i));
+    li.addEventListener('dragstart', onDragStart);
+    li.addEventListener('dragover', onDragOver);
+    li.addEventListener('drop', onDrop);
+    li.addEventListener('dragend', onDragEnd);
+    ul.appendChild(li);
+  });
+}
+
+// ============================================================
+// Drag-and-drop reorder (block list)
+// ============================================================
+let dragSrcIdx = null;
+
+function onDragStart(e) {
+  dragSrcIdx = parseInt(e.currentTarget.dataset.idx);
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+function onDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  document.querySelectorAll('#block-list li').forEach(x => x.classList.remove('drag-over'));
+  e.currentTarget.classList.add('drag-over');
+}
+
+function onDrop(e) {
+  e.preventDefault();
+  const toIdx = parseInt(e.currentTarget.dataset.idx);
+  if (dragSrcIdx === null || dragSrcIdx === toIdx) return;
+  const item = blocks.splice(dragSrcIdx, 1)[0];
+  blocks.splice(toIdx, 0, item);
+  selectedIndex = toIdx;
+  renderBlockList();
+  renderEditor();
+  schedulePreviewUpdate();
+}
+
+function onDragEnd() {
+  document.querySelectorAll('#block-list li').forEach(x => x.classList.remove('drag-over'));
+  dragSrcIdx = null;
+}
+
+// ============================================================
+// Render editor (right panel)
+// ============================================================
+function renderEditor() {
+  const panel = document.getElementById('right-panel');
+  if (selectedIndex === null || !blocks[selectedIndex]) {
+    panel.innerHTML = '<div class="text-muted text-center mt-5">ブロックを選択してください</div>';
+    return;
+  }
+  const b = blocks[selectedIndex];
+  let typeHtml = '';
+  switch (b.type) {
+    case 'text':    typeHtml = buildTextEditor(b);    break;
+    case 'image':   typeHtml = buildImageEditor(b);   break;
+    case 'product': typeHtml = buildProductEditor(b); break;
+    case 'banners': typeHtml = buildBannersEditor(b); break;
+    default:        typeHtml = `<div class="text-muted">このタイプは編集フォーム未対応です。</div>`; break;
+  }
+
+  panel.innerHTML = `
+    <div class="editor-section">
+      <div class="section-title">ブロック詳細</div>
+      <div class="row g-2 mb-2">
+        <div class="col-4">
+          <label class="form-label">type</label>
+          <input class="form-control form-control-sm" value="${escHtml(b.type)}" readonly>
+        </div>
+        <div class="col-8">
+          <label class="form-label">name</label>
+          <input class="form-control form-control-sm" id="common-name" value="${escHtml(b.name || '')}">
+        </div>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-4">
+          <label class="form-label">spacer</label>
+          <input type="number" class="form-control form-control-sm" id="common-spacer" value="${b.spacer ?? 2}" min="0" max="50">
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm w-100" onclick="applyBlock()">反映</button>
+    </div>
+    <hr class="my-2">
+    <div class="editor-section" id="type-editor">
+      ${typeHtml}
+    </div>
+  `;
+
+  // Re-attach dynamic event listeners after rendering
+  if (b.type === 'product') attachProductListeners();
+  if (b.type === 'banners') attachBannersListeners();
+}
+
+// ============================================================
+// Text editor
+// ============================================================
+function buildTextEditor(b) {
+  return `
+    <div class="section-title">テキスト設定</div>
+    <div class="row g-2 mb-2">
+      <div class="col-5">
+        <label class="form-label">フォントサイズ</label>
+        <select class="form-select form-select-sm" id="text-size">
+          ${['-2','-1','+0','+1','+2','+3','+4'].map(v =>
+            `<option value="${v}" ${b.size === v ? 'selected' : ''}>${v}</option>`
+          ).join('')}
+        </select>
+      </div>
+      <div class="col-7 d-flex align-items-end pb-1">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="text-strong" ${b.strong ? 'checked' : ''}>
+          <label class="form-check-label" for="text-strong">太字（strong）</label>
+        </div>
+      </div>
+    </div>
+    <div class="mb-2">
+      <label class="form-label">テキスト内容</label>
+      <textarea class="form-control form-control-sm" id="text-content" rows="10">${escHtml(b.text || '')}</textarea>
+    </div>
+    <button class="btn btn-primary btn-sm w-100" onclick="applyBlock()">反映</button>
+  `;
+}
+
+// ============================================================
+// Image editor
+// ============================================================
+function buildImageEditor(b) {
+  return `
+    <div class="section-title">画像リンク設定</div>
+    <div class="mb-2">
+      <label class="form-label">リンクURL (href)</label>
+      <input class="form-control form-control-sm" id="image-href" value="${escHtml(b.href || '')}">
+    </div>
+    <div class="mb-2">
+      <label class="form-label">画像URL (src)</label>
+      <input class="form-control form-control-sm" id="image-src" value="${escHtml(b.src || '')}">
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-6">
+        <label class="form-label">幅 (width)</label>
+        <input type="number" class="form-control form-control-sm" id="image-width" value="${b.width || 600}" min="100" max="2000">
+      </div>
+      <div class="col-6">
+        <label class="form-label">alt テキスト</label>
+        <input class="form-control form-control-sm" id="image-alt" value="${escHtml(b.alt || '')}">
+      </div>
+    </div>
+    <button class="btn btn-primary btn-sm w-100" onclick="applyBlock()">反映</button>
+  `;
+}
+
+// ============================================================
+// Product editor
+// ============================================================
+function buildProductEditor(b) {
+  return `
+    <div class="section-title">商品検索</div>
+    <div class="mb-1">
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="product-ranking">
+        <label class="form-check-label" for="product-ranking">売上ランキング上位を表示</label>
+      </div>
+    </div>
+    <div class="mb-1">
+      <label class="form-label">品番 / SKU</label>
+      <div class="input-group input-group-sm">
+        <input class="form-control" id="product-sku-q" placeholder="SKU検索...">
+        <button class="btn btn-outline-secondary" onclick="runSkuSearch()">検索</button>
+      </div>
+    </div>
+    <div class="mb-1">
+      <label class="form-label">タイトル</label>
+      <div class="input-group input-group-sm">
+        <input class="form-control" id="product-title-q" placeholder="タイトル検索...">
+        <button class="btn btn-outline-secondary" onclick="runTitleSearch()">検索</button>
+      </div>
+    </div>
+    <div class="mb-2">
+      <label class="form-label">タグ</label>
+      <div class="input-group input-group-sm">
+        <input class="form-control" id="product-tag-q" placeholder="タグ検索...">
+        <button class="btn btn-outline-secondary" onclick="runTagSearch()">検索</button>
+      </div>
+    </div>
+    <div id="search-results-container" class="mb-2">
+      <div class="search-results" id="search-results"><div class="p-2 text-muted small">（検索してください）</div></div>
+    </div>
+    <div class="section-title mt-2">ブロック反映内容</div>
+    <div class="mb-1">
+      <label class="form-label">品番 / item_code</label>
+      <input class="form-control form-control-sm" id="product-item-code" value="${escHtml(b.item_code || '')}">
+    </div>
+    <div class="mb-1">
+      <label class="form-label">商品名</label>
+      <input class="form-control form-control-sm" id="product-name-text" value="${escHtml(b.name_text || '')}">
+    </div>
+    <div class="mb-1">
+      <label class="form-label">価格</label>
+      <input class="form-control form-control-sm" id="product-price" value="${escHtml(String(b.price ?? ''))}">
+    </div>
+    <div class="mb-1">
+      <label class="form-label">商品URL (href)</label>
+      <input class="form-control form-control-sm" id="product-href" value="${escHtml(b.href || '')}">
+    </div>
+    <div class="mb-1">
+      <label class="form-label">画像URL (src)</label>
+      <input class="form-control form-control-sm" id="product-src" value="${escHtml(b.src || '')}">
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-6">
+        <label class="form-label">価格前テキスト</label>
+        <input class="form-control form-control-sm" id="product-lead" value="${escHtml(b.price_lead || 'お買い得プライス⇒')}">
+      </div>
+      <div class="col-6">
+        <label class="form-label">価格後テキスト</label>
+        <input class="form-control form-control-sm" id="product-suffix" value="${escHtml(b.price_suffix || '円(税込)～')}">
+      </div>
+    </div>
+    <button class="btn btn-primary btn-sm w-100" onclick="applyBlock()">反映</button>
+  `;
+}
+
+function attachProductListeners() {
+  const rankCb = document.getElementById('product-ranking');
+  if (rankCb) {
+    rankCb.addEventListener('change', () => {
+      if (rankCb.checked) runRankingSearch();
+      else renderSearchResults([]);
+    });
+  }
+
+  const skuQ = document.getElementById('product-sku-q');
+  if (skuQ) skuQ.addEventListener('input', () => debounceSearch('sku', runSkuSearch));
+
+  const titleQ = document.getElementById('product-title-q');
+  if (titleQ) titleQ.addEventListener('input', () => debounceSearch('title', runTitleSearch));
+
+  const tagQ = document.getElementById('product-tag-q');
+  if (tagQ) tagQ.addEventListener('input', () => debounceSearch('tag', runTagSearch));
+}
+
+function debounceSearch(key, fn, delay = 400) {
+  clearTimeout(searchDebounceTimers[key]);
+  searchDebounceTimers[key] = setTimeout(fn, delay);
+}
+
+async function runSkuSearch() {
+  const q = (document.getElementById('product-sku-q')?.value || '').trim();
+  if (q.length < 1) { renderSearchResults([]); return; }
+  renderSearchResults(null); // loading
+  const results = await apiPost('/api/search/sku/', { query: q, hits: 12 });
+  renderSearchResults(results?.results || []);
+}
+
+async function runTitleSearch() {
+  const q = (document.getElementById('product-title-q')?.value || '').trim();
+  if (q.length < 2) { renderSearchResults([]); return; }
+  renderSearchResults(null);
+  const results = await apiPost('/api/search/title/', { query: q, hits: 12 });
+  renderSearchResults(results?.results || []);
+}
+
+async function runTagSearch() {
+  const q = (document.getElementById('product-tag-q')?.value || '').trim();
+  if (q.length < 1) { renderSearchResults([]); return; }
+  renderSearchResults(null);
+  const results = await apiPost('/api/search/tag/', { query: q, hits: 12 });
+  renderSearchResults(results?.results || []);
+}
+
+async function runRankingSearch() {
+  renderSearchResults(null);
+  const resp = await fetch('/api/search/ranking/?hits=20');
+  const data = await resp.json();
+  renderSearchResults(data?.results || []);
+}
+
+function renderSearchResults(items) {
+  const container = document.getElementById('search-results');
+  if (!container) return;
+  if (items === null) {
+    container.innerHTML = '<div class="p-2 text-muted small">検索中...</div>';
+    return;
+  }
+  if (items.length === 0) {
+    container.innerHTML = '<div class="p-2 text-muted small">（候補なし）</div>';
+    return;
+  }
+  container.innerHTML = items.map((it, i) => `
+    <div class="result-item" onclick="applySearchResult(${i})">
+      ${it.src
+        ? `<img class="result-thumb" src="${escHtml(it.src)}" alt="" onerror="this.style.display='none'">`
+        : `<div class="result-thumb-placeholder">🖼</div>`}
+      <div class="result-info">
+        <div class="result-name">${escHtml(it.name || '')}</div>
+        <div class="result-price">${it.price ? it.price + '円' : ''}</div>
+        <div class="text-muted" style="font-size:10px;">${escHtml(it.itemCode || '')}</div>
+      </div>
+    </div>
+  `).join('');
+  // Store results for click handler
+  window._searchResults = items;
+}
+
+function applySearchResult(idx) {
+  const it = (window._searchResults || [])[idx];
+  if (!it) return;
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+  setVal('product-name-text', it.name);
+  setVal('product-price', it.price);
+  setVal('product-href', it.href);
+  setVal('product-src', it.src);
+  if (it.itemCode) setVal('product-item-code', it.itemCode);
+  applyBlock();
+}
+
+// ============================================================
+// Banners editor
+// ============================================================
+let bannerRows = []; // [{href, src, width}]
+
+function buildBannersEditor(b) {
+  bannerRows = (b.items || []).map(it => ({ ...it }));
+  if (bannerRows.length === 0) bannerRows = [{ href: '', src: '', width: 600 }];
+
+  return `
+    <div class="section-title">特集バナー設定</div>
+    <div class="mb-2">
+      <label class="form-label">セクション画像URL</label>
+      <input class="form-control form-control-sm" id="banners-section-src" value="${escHtml(b.section_src || '')}">
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-4">
+        <label class="form-label">セクション幅</label>
+        <input type="number" class="form-control form-control-sm" id="banners-section-width" value="${b.section_width || 600}">
+      </div>
+      <div class="col-4">
+        <label class="form-label">セクションspacer</label>
+        <input type="number" class="form-control form-control-sm" id="banners-section-spacer" value="${b.section_spacer ?? 1}">
+      </div>
+      <div class="col-4">
+        <label class="form-label">アイテムspacer</label>
+        <input type="number" class="form-control form-control-sm" id="banners-item-spacer" value="${b.item_spacer ?? 3}">
+      </div>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span class="fw-semibold" style="font-size:12px;">バナー一覧</span>
+      <button class="btn btn-outline-secondary btn-xs" onclick="addBannerRow()">＋ 追加</button>
+    </div>
+    <div id="banner-rows-container"></div>
+    <button class="btn btn-primary btn-sm w-100 mt-2" onclick="applyBlock()">反映</button>
+  `;
+}
+
+function attachBannersListeners() {
+  renderBannerRows();
+}
+
+function renderBannerRows() {
+  const container = document.getElementById('banner-rows-container');
+  if (!container) return;
+  container.innerHTML = bannerRows.map((row, i) => `
+    <div class="banner-row" data-row="${i}">
+      <div class="banner-row-header">
+        <span>#${i + 1}</span>
+        <button class="btn btn-outline-danger btn-xs" onclick="removeBannerRow(${i})">削除</button>
+      </div>
+      <div class="mb-1">
+        <label class="form-label">href (リンクURL)</label>
+        <input class="form-control form-control-sm banner-href" data-row="${i}" value="${escHtml(row.href || '')}">
+      </div>
+      <div class="mb-1">
+        <label class="form-label">src (画像URL)</label>
+        <input class="form-control form-control-sm banner-src" data-row="${i}" value="${escHtml(row.src || '')}">
+      </div>
+      <div>
+        <label class="form-label">width</label>
+        <input type="number" class="form-control form-control-sm banner-width" data-row="${i}" value="${row.width || 600}" min="100" max="2000">
+      </div>
+    </div>
+  `).join('');
+}
+
+function addBannerRow() {
+  bannerRows.push({ href: '', src: '', width: 600 });
+  renderBannerRows();
+}
+
+function removeBannerRow(idx) {
+  bannerRows.splice(idx, 1);
+  if (bannerRows.length === 0) bannerRows = [{ href: '', src: '', width: 600 }];
+  renderBannerRows();
+}
+
+function collectBannerItems() {
+  return bannerRows.map((_, i) => ({
+    href: document.querySelector(`.banner-href[data-row="${i}"]`)?.value.trim() || '',
+    src:  document.querySelector(`.banner-src[data-row="${i}"]`)?.value.trim()  || '',
+    width: parseInt(document.querySelector(`.banner-width[data-row="${i}"]`)?.value) || 600,
+  }));
+}
+
+// ============================================================
+// Apply block (collect form values → update state)
+// ============================================================
+function applyBlock() {
+  if (selectedIndex === null || !blocks[selectedIndex]) return;
+  const b = { ...blocks[selectedIndex] };
+  const getVal = id => document.getElementById(id)?.value ?? '';
+
+  b.name   = getVal('common-name');
+  b.spacer = parseInt(getVal('common-spacer')) || 0;
+
+  switch (b.type) {
+    case 'text':
+      b.size   = getVal('text-size');
+      b.strong = document.getElementById('text-strong')?.checked ?? true;
+      b.text   = getVal('text-content');
+      break;
+    case 'image':
+      b.href  = getVal('image-href').trim();
+      b.src   = getVal('image-src').trim();
+      b.width = parseInt(getVal('image-width')) || 600;
+      b.alt   = getVal('image-alt').trim();
+      break;
+    case 'product':
+      b.item_code   = getVal('product-item-code').trim();
+      b.name_text   = getVal('product-name-text').trim();
+      b.price       = getVal('product-price').trim();
+      b.href        = getVal('product-href').trim();
+      b.src         = getVal('product-src').trim();
+      b.price_lead  = getVal('product-lead').trim();
+      b.price_suffix= getVal('product-suffix').trim();
+      break;
+    case 'banners':
+      b.section_src    = getVal('banners-section-src').trim();
+      b.section_width  = parseInt(getVal('banners-section-width')) || 600;
+      b.section_spacer = parseInt(getVal('banners-section-spacer')) || 1;
+      b.item_spacer    = parseInt(getVal('banners-item-spacer')) || 3;
+      b.items          = collectBannerItems();
+      break;
+  }
+
+  blocks[selectedIndex] = b;
+  renderBlockList();
+  schedulePreviewUpdate();
+}
+
+// ============================================================
+// Preview
+// ============================================================
+function schedulePreviewUpdate() {
+  clearTimeout(previewDebounceTimer);
+  previewDebounceTimer = setTimeout(updatePreview, 300);
+}
+
+async function updatePreview() {
+  const statusEl = document.getElementById('preview-status');
+  if (statusEl) statusEl.textContent = '更新中...';
+  try {
+    const data = await apiPost('/api/generate/', { blocks });
+    const iframe = document.getElementById('preview-iframe');
+    if (data?.html !== undefined) {
+      iframe.srcdoc = data.html;
+    }
+    if (statusEl) statusEl.textContent = '';
+  } catch (e) {
+    if (statusEl) statusEl.textContent = 'エラー';
+  }
+}
+
+function openHtmlPreview() {
+  apiPost('/api/generate/', { blocks }).then(data => {
+    if (!data?.html) return;
+    const win = window.open('', '_blank');
+    win.document.write(data.html);
+    win.document.close();
+  });
+}
+
+// ============================================================
+// IO
+// ============================================================
+function loadJson(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data)) { alert('JSONのトップはリスト（配列）である必要があります'); return; }
+      blocks = data;
+      selectedIndex = blocks.length > 0 ? 0 : null;
+      renderBlockList();
+      renderEditor();
+      schedulePreviewUpdate();
+    } catch (err) {
+      alert('JSON読込エラー: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+function saveJson() {
+  const json = JSON.stringify(blocks, null, 2);
+  downloadFile(json, 'blocks.json', 'application/json');
+}
+
+async function exportHtml() {
+  const data = await apiPost('/api/generate/', { blocks });
+  if (data?.html) downloadFile(data.html, 'mail.html', 'text/html');
+}
+
+async function copyHtml() {
+  const data = await apiPost('/api/generate/', { blocks });
+  if (!data?.html) return;
+  try {
+    await navigator.clipboard.writeText(data.html);
+    alert('HTMLをクリップボードにコピーしました。');
+  } catch {
+    prompt('HTMLをコピーしてください:', data.html);
+  }
+}
+
+function downloadFile(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// Env status
+// ============================================================
+async function refreshEnvStatus() {
+  const el = document.getElementById('env-status');
+  try {
+    const resp = await fetch('/api/env-status/');
+    const data = await resp.json();
+    el.textContent = data.status;
+  } catch {
+    el.textContent = '取得失敗';
+  }
+}
+
+// ============================================================
+// API helpers
+// ============================================================
+async function apiPost(url, body) {
+  try {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': CSRF_TOKEN,
+      },
+      body: JSON.stringify(body),
+    });
+    return await resp.json();
+  } catch (e) {
+    console.error('API error:', url, e);
+    return null;
+  }
+}
+
+// ============================================================
+// Utility
+// ============================================================
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+</script>
+</body>
+</html>
